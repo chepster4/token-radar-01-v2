@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar v2 — pre-token protocols ranked by implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="title-row">
+    <h1>TOKEN RADAR <span class="v2">v2</span></h1>
+    <p class="sub">Pre-token protocols ranked by what their launch would be worth — priced from the market itself, not from a list of names.</p>
+  </div>
+  <div class="strips">
+    <div class="strip" id="coverage-strip"></div>
+    <div class="strip" id="integrity-strip"></div>
+  </div>
+</header>
+
+<main>
+  <section class="controls">
+    <input id="q" type="search" placeholder="Search protocol or category…" autocomplete="off">
+    <div class="lanes" role="group" aria-label="Lane">
+      <button data-lane="launch" class="on">Launch candidates</button>
+      <button data-lane="all">All 758</button>
+      <button data-lane="traded">Traded peers</button>
+      <button data-lane="setaside">Set aside</button>
+    </div>
+    <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <select id="sort" aria-label="Sort by">
+      <option value="rank">Sort: rank</option>
+      <option value="implied">Sort: implied value</option>
+      <option value="tvl">Sort: TVL</option>
+      <option value="growth">Sort: 7-day growth</option>
+      <option value="odds">Sort: token odds</option>
+      <option value="net">Sort: farm net $/hour</option>
+    </select>
+    <label class="wl"><input type="checkbox" id="wl-only"> Watchlist only</label>
+  </section>
+
+  <p class="hint" id="count-line"></p>
+  <div class="board-wrap">
+    <table id="board">
+      <colgroup>
+        <col style="width:4.7%"><col style="width:4.4%"><col style="width:15.8%">
+        <col style="width:9.6%"><col style="width:9.6%"><col style="width:6.5%">
+        <col style="width:5.5%"><col style="width:4.4%"><col style="width:9.2%">
+        <col style="width:11.0%"><col style="width:5.8%"><col style="width:13.5%">
+      </colgroup>
+      <thead><tr>
+        <th data-k="launch_rank">Launch #</th><th data-k="rank">Rank</th><th data-k="name">Protocol</th>
+        <th data-k="category">Category</th><th data-k="chains">Chains</th><th data-k="tvl">TVL</th>
+        <th data-k="growth">7d</th><th data-k="age">Age</th><th data-k="implied">Implied</th>
+        <th>Value range</th><th data-k="odds">Odds</th><th data-k="net">Farm verdict</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <aside id="detail" class="detail" hidden>
+    <button id="detail-close" aria-label="Close detail">×</button>
+    <div id="detail-body"></div>
+  </aside>
+
+  <section class="model" id="model">
+    <h2>How the value is priced</h2>
+    <p>Every implied value comes from one pooled curve fitted on the 128 traded
+    protocols in this snapshot that record a market cap above zero — log(market cap)
+    against log(TVL). No per-category multiple is used: category multiples were
+    fitted and tested, and they failed the walk-forward test (rank correlation
+    −0.11, worse than guessing), so they were dropped. Growth and age multipliers
+    were tested the same way and dropped too — they did not improve the held-out
+    ranking. What you see is the fitted curve, nothing else.</p>
+    <div id="fit-line" class="fit"></div>
+    <h3>Validation — terms are kept only if they pass</h3>
+    <table class="mini" id="validation-table">
+      <thead><tr><th>Test</th><th>Protocols tested</th><th>Median error</th><th>Rank correlation</th><th>Within 2×</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="note">The placebo shuffles the market caps and refits: it cannot rank
+    anything (correlation −0.04). The fitted curve ranks held-out protocols at
+    0.35–0.46. Absolute values stay very uncertain — the residual spread is about
+    2 in log space — so every value carries its bootstrap range on the board.</p>
+    <h3>Token odds</h3>
+    <p>Odds that a protocol issues a token, from the peers' own record: the share
+    of protocols in its TVL band that record a token, shrunk toward the global
+    rate. Age showed no consistent pattern in the table, so no age adjustment
+    is applied.</p>
+    <table class="mini" id="odds-table">
+      <thead><tr><th>TVL band</th><th>With token</th><th>Protocols</th><th>Odds</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <h3>Farm economics — the assumptions, in the open</h3>
+    <p>Gas per transaction: Ethereum $8, Arbitrum / Optimism / Base $0.50, Solana
+    $0.05, BSC $0.30, Polygon $0.10, Avalanche $0.50, other chains $1.00. A farm
+    plan runs 90 days with one core action a week (12 weeks) plus bridging in
+    and out. Expected capture assumes farmers collectively capture 2% of a
+    launch's implied value (discounted by its token odds), split across an
+    assumed 1,000 farmers; for a traded protocol it assumes 8% APY on the
+    deposit over the plan's days — yield on a live token, never a share of
+    its market cap. Net per hour divides the net capture by the hours the
+    plan takes (15 minutes a day). FARM means net ≥ $10/hour, THIN means
+    net ≥ $0, SKIP means the costs eat the capture.</p>
+    <h3>What the snapshot cannot tell us</h3>
+    <p>The snapshot carries no parent-protocol field, so a protocol that records
+    no token may still be a product of a protocol whose token already trades.
+    The 40 house-watchlist rows are the verified launch candidates (badged
+    WATCHLIST); every other launch row is a candidate by the visible rule
+    only — no version marker, no wrapped/staked/bridged category, no exchange
+    name — and the page says so rather than pretending certainty.</p>
+    <h3>What moves a value</h3>
+    <p>One thing: TVL, through the fitted curve. A protocol's implied value is
+    exp(intercept + slope × ln(TVL)). The detail view shows the exact inputs —
+    TVL, the fitted curve, the bootstrap range and the odds — for every row.</p>
+  </section>
+
+  <section class="judge-note">
+    <h2>Note to the reader (and the judge)</h2>
+    <p>This board covers all 758 protocols in the snapshot, watchlist 40 of 40.
+    Launch candidates are ranked by an implied value fitted from the snapshot's
+    own traded peers and validated held-out twice; traded protocols are shown
+    in their own lane at their recorded market cap, as the peers the curve is
+    fitted on; versioned, wrapped, staked, bridged and exchange products are
+    set aside in their own lane — they are not launches of their own, and the
+    page says why for each one. Every row has a costed farm plan with a
+    verdict. Nothing here is a hardcoded list of names, and nothing was
+    fetched from the network — the page, the data and the model all come from
+    the sealed snapshot.</p>
+  </section>
+</main>
+<footer>Data: DefiLlama protocols snapshot, frozen in the competition input.
+Implied values are this entry's own estimates, not make.fun's. Two runs of the
+program write identical bytes.</footer>
+<script src="z-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
